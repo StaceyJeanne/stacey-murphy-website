@@ -1,47 +1,27 @@
 const gallery = document.querySelector('.speaking-carousel');
+const slides = Array.from(gallery.querySelectorAll('figure'));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const slideDuration = 2000;
+let current = 0;
+let timer;
 
-const hoverMotion = matchMedia('(any-hover: hover) and (prefers-reduced-motion: no-preference)');
-let hoverFrame = 0;
-let speed = 0;
-let lastFrame = 0;
-
-function stopHoverScroll() {
-  cancelAnimationFrame(hoverFrame);
-  hoverFrame = 0;
-  lastFrame = 0;
-  gallery.classList.remove('is-hover-scrolling');
+gallery.classList.add('is-rotating');
+for (const slide of slides) {
+  slide.hidden = slide !== slides[0];
+  slide.querySelector('img').loading = 'eager';
 }
 
-function scrollOnHover(time) {
-  const elapsed = lastFrame ? Math.min(time - lastFrame, 32) : 16;
-  lastFrame = time;
-  gallery.scrollLeft += speed * elapsed;
-  const atEdge = speed < 0
-    ? gallery.scrollLeft <= 0
-    : gallery.scrollLeft >= gallery.scrollWidth - gallery.clientWidth - 1;
-  if (atEdge) {
-    stopHoverScroll();
-    return;
-  }
-  hoverFrame = requestAnimationFrame(scrollOnHover);
+function advance() {
+  slides[current].hidden = true;
+  current = (current + 1) % slides.length;
+  slides[current].hidden = false;
 }
 
-gallery.addEventListener('pointermove', (event) => {
-  if (event.pointerType !== 'mouse' || !hoverMotion.matches) return;
-  const bounds = gallery.getBoundingClientRect();
-  const position = (event.clientX - bounds.left) / bounds.width;
-  const offset = position < .25 ? position - .25 : Math.max(0, position - .75);
-  if (!offset) {
-    stopHoverScroll();
-    return;
-  }
-  speed = Math.sign(offset) * (.12 + Math.abs(offset) * 1.8);
-  if (!hoverFrame) {
-    gallery.classList.add('is-hover-scrolling');
-    hoverFrame = requestAnimationFrame(scrollOnHover);
-  }
-});
+function updateRotation() {
+  clearInterval(timer);
+  if (!reducedMotion.matches && !document.hidden) timer = setInterval(advance, slideDuration);
+}
 
-gallery.addEventListener('pointerleave', stopHoverScroll);
-gallery.addEventListener('pointercancel', stopHoverScroll);
-hoverMotion.addEventListener('change', stopHoverScroll);
+reducedMotion.addEventListener('change', updateRotation);
+document.addEventListener('visibilitychange', updateRotation);
+updateRotation();
